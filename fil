@@ -1,0 +1,2020 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
+
+local player = Players.LocalPlayer
+local character = player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local camera = Workspace.CurrentCamera
+
+-- Таблица для хранения keybinds
+local Keybinds = {
+    Speed = Enum.KeyCode.LeftControl,
+    Fly = Enum.KeyCode.F,
+    NoClip = Enum.KeyCode.N,
+    ESP = Enum.KeyCode.V,
+    NightVision = Enum.KeyCode.G,
+    LongJump = Enum.KeyCode.Space,
+    AimBot = Enum.KeyCode.Q
+}
+
+-- Переменные
+local currentSpeed = 16
+local currentFOV = 70
+local isSpinning = false
+local isNameTagsEnabled = false
+local isChamsEnabled = false
+local isLongJumpEnabled = false
+local isBunnyHopEnabled = false
+local isNightVisionEnabled = false
+local isFlyEnabled = false
+local isNoClipEnabled = false
+local isXRayEnabled = false
+local isBloomEnabled = false
+local isNightModeEnabled = false
+local isESPEnabled = false
+local isChromaEnabled = false
+local isAmbientEnabled = false
+local isUnderwaterEnabled = false
+local isFogEnabled = false
+local isAimBotEnabled = false
+local longJumpPower = 50
+local spinConnection = nil
+local longJumpConnection = nil
+local bunnyHopConnection = nil
+local flyConnection = nil
+local noClipConnection = nil
+local espConnection = nil
+local nameTagsFolder = nil
+local chamsFolder = nil
+local originalFOV = camera.FieldOfView
+local originalLighting = {
+    Brightness = Lighting.Brightness,
+    Ambient = Lighting.Ambient,
+    ColorShift_Top = Lighting.ColorShift_Top,
+    OutdoorAmbient = Lighting.OutdoorAmbient
+}
+
+-- Функция для создания радужного текста
+local function createRainbowText(textLabel)
+    local connection
+    local hue = 0
+    
+    connection = RunService.Heartbeat:Connect(function(deltaTime)
+        hue = (hue + deltaTime * 120) % 360
+        textLabel.TextColor3 = Color3.fromHSV(hue / 360, 0.8, 1)
+        textLabel.TextStrokeColor3 = Color3.fromHSV((hue + 180) % 360 / 360, 0.8, 0.3)
+    end)
+    
+    return connection
+end
+
+-- Создаем Watermark GUI
+local WatermarkGUI = Instance.new("ScreenGui")
+WatermarkGUI.Name = "WatermarkGUI"
+WatermarkGUI.Parent = player.PlayerGui
+
+local WatermarkLabel = Instance.new("TextLabel")
+WatermarkLabel.Size = UDim2.new(0, 350, 0, 30)
+WatermarkLabel.Position = UDim2.new(0.5, -175, 0, 10)
+WatermarkLabel.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+WatermarkLabel.BackgroundTransparency = 0.3
+WatermarkLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+WatermarkLabel.Text = "⚠️ CHEAT MENU v2.0 | " .. player.Name .. " | Не использовать на других плейсах!"
+WatermarkLabel.Font = Enum.Font.GothamBold
+WatermarkLabel.TextSize = 12
+WatermarkLabel.BorderSizePixel = 0
+WatermarkLabel.TextStrokeTransparency = 0.5
+WatermarkLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+WatermarkLabel.Parent = WatermarkGUI
+
+-- Добавляем радужный эффект к ватермарку
+local watermarkRainbow = createRainbowText(WatermarkLabel)
+
+-- Создаем Target HUD
+local TargetHUD = Instance.new("ScreenGui")
+TargetHUD.Name = "TargetHUD"
+TargetHUD.Parent = player.PlayerGui
+
+local TargetFrame = Instance.new("Frame")
+TargetFrame.Size = UDim2.new(0, 250, 0, 80)
+TargetFrame.Position = UDim2.new(0.5, -125, 0.8, 0)
+TargetFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+TargetFrame.BackgroundTransparency = 0.7
+TargetFrame.BorderSizePixel = 0
+TargetFrame.Visible = false
+TargetFrame.Parent = TargetHUD
+
+local TargetName = Instance.new("TextLabel")
+TargetName.Size = UDim2.new(1, 0, 0, 30)
+TargetName.Position = UDim2.new(0, 0, 0, 0)
+TargetName.BackgroundTransparency = 1
+TargetName.TextColor3 = Color3.fromRGB(255, 255, 255)
+TargetName.Text = "TARGET"
+TargetName.Font = Enum.Font.GothamBold
+TargetName.TextSize = 16
+TargetName.TextStrokeTransparency = 0.5
+TargetName.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+TargetName.Parent = TargetFrame
+
+local TargetHealth = Instance.new("TextLabel")
+TargetHealth.Size = UDim2.new(1, 0, 0, 25)
+TargetHealth.Position = UDim2.new(0, 0, 0, 30)
+TargetHealth.BackgroundTransparency = 1
+TargetHealth.TextColor3 = Color3.fromRGB(255, 50, 50)
+TargetHealth.Text = "HP: 100/100"
+TargetHealth.Font = Enum.Font.Gotham
+TargetHealth.TextSize = 14
+TargetHealth.TextStrokeTransparency = 0.5
+TargetHealth.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+TargetHealth.Parent = TargetFrame
+
+local TargetDistance = Instance.new("TextLabel")
+TargetDistance.Size = UDim2.new(1, 0, 0, 25)
+TargetDistance.Position = UDim2.new(0, 0, 0, 55)
+TargetDistance.BackgroundTransparency = 1
+TargetDistance.TextColor3 = Color3.fromRGB(100, 200, 255)
+TargetDistance.Text = "DISTANCE: 0m"
+TargetDistance.Font = Enum.Font.Gotham
+TargetDistance.TextSize = 12
+TargetDistance.TextStrokeTransparency = 0.5
+TargetDistance.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+TargetDistance.Parent = TargetFrame
+
+-- Добавляем радужный эффект к названию Target HUD
+local targetRainbow = createRainbowText(TargetName)
+
+-- Функция для обновления Target HUD
+local function updateTargetHUD(targetPlayer)
+    if not targetPlayer or not targetPlayer.Character then
+        TargetFrame.Visible = false
+        return
+    end
+    
+    TargetFrame.Visible = true
+    TargetName.Text = targetPlayer.Name
+    
+    local function updateTargetInfo()
+        if targetPlayer.Character and targetPlayer.Character:FindFirstChild("Humanoid") and targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            local humanoid = targetPlayer.Character.Humanoid
+            local rootPart = targetPlayer.Character.HumanoidRootPart
+            local playerRoot = character and character:FindFirstChild("HumanoidRootPart")
+            
+            TargetHealth.Text = string.format("HP: %d/%d", math.floor(humanoid.Health), math.floor(humanoid.MaxHealth))
+            
+            if playerRoot then
+                local distance = (rootPart.Position - playerRoot.Position).Magnitude
+                TargetDistance.Text = string.format("DISTANCE: %dm", math.floor(distance))
+            end
+            
+            -- Меняем цвет здоровья в зависимости от HP
+            local healthPercent = humanoid.Health / humanoid.MaxHealth
+            if healthPercent > 0.7 then
+                TargetHealth.TextColor3 = Color3.fromRGB(50, 255, 50)
+            elseif healthPercent > 0.3 then
+                TargetHealth.TextColor3 = Color3.fromRGB(255, 255, 50)
+            else
+                TargetHealth.TextColor3 = Color3.fromRGB(255, 50, 50)
+            end
+        else
+            TargetFrame.Visible = false
+        end
+    end
+    
+    -- Обновляем информацию постоянно
+    spawn(function()
+        while TargetFrame.Visible and targetPlayer and targetPlayer.Character do
+            updateTargetInfo()
+            wait(0.1)
+        end
+        TargetFrame.Visible = false
+    end)
+end
+
+-- Функция для поиска цели при наведении
+local function findTarget()
+    local mouse = player:GetMouse()
+    local target = mouse.Target
+    
+    if target then
+        local model = target:FindFirstAncestorOfClass("Model")
+        if model then
+            local targetPlayer = Players:GetPlayerFromCharacter(model)
+            if targetPlayer and targetPlayer ~= player then
+                updateTargetHUD(targetPlayer)
+                return
+            end
+        end
+    end
+    
+    TargetFrame.Visible = false
+end
+
+-- Подключаем поиск цели при движении мыши
+UserInputService.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement then
+        findTarget()
+    end
+end)
+
+-- Создаем основной GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "ControlGUI"
+ScreenGui.Parent = player.PlayerGui
+
+-- Основной фрейм (перемещаемый)
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 300, 0, 780)
+MainFrame.Position = UDim2.new(0, 10, 0, 10)
+MainFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Selectable = true
+MainFrame.Parent = ScreenGui
+
+-- Заголовок (для перемещения)
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.Position = UDim2.new(0, 0, 0, 0)
+Title.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Text = "Player Controls (Drag to move)"
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 14
+Title.TextStrokeTransparency = 0.5
+Title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+Title.Parent = MainFrame
+
+-- Добавляем радужный эффект к заголовку
+local titleRainbow = createRainbowText(Title)
+
+-- Кнопка сворачивания
+local MinimizeButton = Instance.new("TextButton")
+MinimizeButton.Size = UDim2.new(0, 20, 0, 20)
+MinimizeButton.Position = UDim2.new(1, -25, 0, 5)
+MinimizeButton.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+MinimizeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+MinimizeButton.Text = "-"
+MinimizeButton.Font = Enum.Font.GothamBold
+MinimizeButton.TextSize = 14
+MinimizeButton.Parent = MainFrame
+
+-- Контрол Speed
+local SpeedLabel = Instance.new("TextLabel")
+SpeedLabel.Size = UDim2.new(1, -20, 0, 20)
+SpeedLabel.Position = UDim2.new(0, 10, 0, 40)
+SpeedLabel.BackgroundTransparency = 1
+SpeedLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+SpeedLabel.Text = "Speed: 16 [LCtrl]"
+SpeedLabel.Font = Enum.Font.Gotham
+SpeedLabel.TextSize = 12
+SpeedLabel.TextXAlignment = Enum.TextXAlignment.Left
+SpeedLabel.Parent = MainFrame
+
+local SpeedSlider = Instance.new("TextButton")
+SpeedSlider.Size = UDim2.new(1, -20, 0, 20)
+SpeedSlider.Position = UDim2.new(0, 10, 0, 65)
+SpeedSlider.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+SpeedSlider.Text = ""
+SpeedSlider.Parent = MainFrame
+
+local SpeedFill = Instance.new("Frame")
+SpeedFill.Size = UDim2.new(0.5, 0, 1, 0)
+SpeedFill.Position = UDim2.new(0, 0, 0, 0)
+SpeedFill.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+SpeedFill.BorderSizePixel = 0
+SpeedFill.Parent = SpeedSlider
+
+-- Контрол FOV
+local FOVLabel = Instance.new("TextLabel")
+FOVLabel.Size = UDim2.new(1, -20, 0, 20)
+FOVLabel.Position = UDim2.new(0, 10, 0, 95)
+FOVLabel.BackgroundTransparency = 1
+FOVLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+FOVLabel.Text = "FOV: 70"
+FOVLabel.Font = Enum.Font.Gotham
+FOVLabel.TextSize = 12
+FOVLabel.TextXAlignment = Enum.TextXAlignment.Left
+FOVLabel.Parent = MainFrame
+
+local FOVSlider = Instance.new("TextButton")
+FOVSlider.Size = UDim2.new(1, -20, 0, 20)
+FOVSlider.Position = UDim2.new(0, 10, 0, 120)
+FOVSlider.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+FOVSlider.Text = ""
+FOVSlider.Parent = MainFrame
+
+local FOVFill = Instance.new("Frame")
+FOVFill.Size = UDim2.new(0.5, 0, 1, 0)
+FOVFill.Position = UDim2.new(0, 0, 0, 0)
+FOVFill.BackgroundColor3 = Color3.fromRGB(170, 0, 255)
+FOVFill.BorderSizePixel = 0
+FOVFill.Parent = FOVSlider
+
+-- Контрол Spin
+local SpinLabel = Instance.new("TextLabel")
+SpinLabel.Size = UDim2.new(1, -20, 0, 20)
+SpinLabel.Position = UDim2.new(0, 10, 0, 150)
+SpinLabel.BackgroundTransparency = 1
+SpinLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+SpinLabel.Text = "Spin: Off"
+SpinLabel.Font = Enum.Font.Gotham
+SpinLabel.TextSize = 12
+SpinLabel.TextXAlignment = Enum.TextXAlignment.Left
+SpinLabel.Parent = MainFrame
+
+local SpinToggle = Instance.new("TextButton")
+SpinToggle.Size = UDim2.new(0, 60, 0, 25)
+SpinToggle.Position = UDim2.new(0, 10, 0, 175)
+SpinToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+SpinToggle.Text = "OFF"
+SpinToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+SpinToggle.Font = Enum.Font.GothamBold
+SpinToggle.TextSize = 12
+SpinToggle.Parent = MainFrame
+
+-- Контрол NameTags
+local NameTagsLabel = Instance.new("TextLabel")
+NameTagsLabel.Size = UDim2.new(1, -20, 0, 20)
+NameTagsLabel.Position = UDim2.new(0, 10, 0, 210)
+NameTagsLabel.BackgroundTransparency = 1
+NameTagsLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+NameTagsLabel.Text = "NameTags: Off"
+NameTagsLabel.Font = Enum.Font.Gotham
+NameTagsLabel.TextSize = 12
+NameTagsLabel.TextXAlignment = Enum.TextXAlignment.Left
+NameTagsLabel.Parent = MainFrame
+
+local NameTagsToggle = Instance.new("TextButton")
+NameTagsToggle.Size = UDim2.new(0, 60, 0, 25)
+NameTagsToggle.Position = UDim2.new(0, 10, 0, 235)
+NameTagsToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+NameTagsToggle.Text = "OFF"
+NameTagsToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+NameTagsToggle.Font = Enum.Font.GothamBold
+NameTagsToggle.TextSize = 12
+NameTagsToggle.Parent = MainFrame
+
+-- Контрол Chams
+local ChamsLabel = Instance.new("TextLabel")
+ChamsLabel.Size = UDim2.new(1, -20, 0, 20)
+ChamsLabel.Position = UDim2.new(0, 80, 0, 210)
+ChamsLabel.BackgroundTransparency = 1
+ChamsLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+ChamsLabel.Text = "Chams: Off"
+ChamsLabel.Font = Enum.Font.Gotham
+ChamsLabel.TextSize = 12
+ChamsLabel.TextXAlignment = Enum.TextXAlignment.Left
+ChamsLabel.Parent = MainFrame
+
+local ChamsToggle = Instance.new("TextButton")
+ChamsToggle.Size = UDim2.new(0, 60, 0, 25)
+ChamsToggle.Position = UDim2.new(0, 80, 0, 235)
+ChamsToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+ChamsToggle.Text = "OFF"
+ChamsToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+ChamsToggle.Font = Enum.Font.GothamBold
+ChamsToggle.TextSize = 12
+ChamsToggle.Parent = MainFrame
+
+-- Контрол LongJump
+local LongJumpLabel = Instance.new("TextLabel")
+LongJumpLabel.Size = UDim2.new(1, -20, 0, 20)
+LongJumpLabel.Position = UDim2.new(0, 10, 0, 270)
+LongJumpLabel.BackgroundTransparency = 1
+LongJumpLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+LongJumpLabel.Text = "LongJump: Off [Space]"
+LongJumpLabel.Font = Enum.Font.Gotham
+LongJumpLabel.TextSize = 12
+LongJumpLabel.TextXAlignment = Enum.TextXAlignment.Left
+LongJumpLabel.Parent = MainFrame
+
+local LongJumpToggle = Instance.new("TextButton")
+LongJumpToggle.Size = UDim2.new(0, 60, 0, 25)
+LongJumpToggle.Position = UDim2.new(0, 10, 0, 295)
+LongJumpToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+LongJumpToggle.Text = "OFF"
+LongJumpToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+LongJumpToggle.Font = Enum.Font.GothamBold
+LongJumpToggle.TextSize = 12
+LongJumpToggle.Parent = MainFrame
+
+-- Контрол BunnyHop
+local BunnyHopLabel = Instance.new("TextLabel")
+BunnyHopLabel.Size = UDim2.new(1, -20, 0, 20)
+BunnyHopLabel.Position = UDim2.new(0, 80, 0, 270)
+BunnyHopLabel.BackgroundTransparency = 1
+BunnyHopLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+BunnyHopLabel.Text = "BunnyHop: Off"
+BunnyHopLabel.Font = Enum.Font.Gotham
+BunnyHopLabel.TextSize = 12
+BunnyHopLabel.TextXAlignment = Enum.TextXAlignment.Left
+BunnyHopLabel.Parent = MainFrame
+
+local BunnyHopToggle = Instance.new("TextButton")
+BunnyHopToggle.Size = UDim2.new(0, 60, 0, 25)
+BunnyHopToggle.Position = UDim2.new(0, 80, 0, 295)
+BunnyHopToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+BunnyHopToggle.Text = "OFF"
+BunnyHopToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+BunnyHopToggle.Font = Enum.Font.GothamBold
+BunnyHopToggle.TextSize = 12
+BunnyHopToggle.Parent = MainFrame
+
+-- Контрол Night Vision
+local NightVisionLabel = Instance.new("TextLabel")
+NightVisionLabel.Size = UDim2.new(1, -20, 0, 20)
+NightVisionLabel.Position = UDim2.new(0, 10, 0, 330)
+NightVisionLabel.BackgroundTransparency = 1
+NightVisionLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+NightVisionLabel.Text = "Night Vision: Off [G]"
+NightVisionLabel.Font = Enum.Font.Gotham
+NightVisionLabel.TextSize = 12
+NightVisionLabel.TextXAlignment = Enum.TextXAlignment.Left
+NightVisionLabel.Parent = MainFrame
+
+local NightVisionToggle = Instance.new("TextButton")
+NightVisionToggle.Size = UDim2.new(0, 60, 0, 25)
+NightVisionToggle.Position = UDim2.new(0, 10, 0, 355)
+NightVisionToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+NightVisionToggle.Text = "OFF"
+NightVisionToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+NightVisionToggle.Font = Enum.Font.GothamBold
+NightVisionToggle.TextSize = 12
+NightVisionToggle.Parent = MainFrame
+
+-- Контрол Fly
+local FlyLabel = Instance.new("TextLabel")
+FlyLabel.Size = UDim2.new(1, -20, 0, 20)
+FlyLabel.Position = UDim2.new(0, 80, 0, 330)
+FlyLabel.BackgroundTransparency = 1
+FlyLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+FlyLabel.Text = "Fly: Off [F]"
+FlyLabel.Font = Enum.Font.Gotham
+FlyLabel.TextSize = 12
+FlyLabel.TextXAlignment = Enum.TextXAlignment.Left
+FlyLabel.Parent = MainFrame
+
+local FlyToggle = Instance.new("TextButton")
+FlyToggle.Size = UDim2.new(0, 60, 0, 25)
+FlyToggle.Position = UDim2.new(0, 80, 0, 355)
+FlyToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+FlyToggle.Text = "OFF"
+FlyToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+FlyToggle.Font = Enum.Font.GothamBold
+FlyToggle.TextSize = 12
+FlyToggle.Parent = MainFrame
+
+-- Контрол NoClip
+local NoClipLabel = Instance.new("TextLabel")
+NoClipLabel.Size = UDim2.new(1, -20, 0, 20)
+NoClipLabel.Position = UDim2.new(0, 10, 0, 390)
+NoClipLabel.BackgroundTransparency = 1
+NoClipLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+NoClipLabel.Text = "NoClip: Off [N]"
+NoClipLabel.Font = Enum.Font.Gotham
+NoClipLabel.TextSize = 12
+NoClipLabel.TextXAlignment = Enum.TextXAlignment.Left
+NoClipLabel.Parent = MainFrame
+
+local NoClipToggle = Instance.new("TextButton")
+NoClipToggle.Size = UDim2.new(0, 60, 0, 25)
+NoClipToggle.Position = UDim2.new(0, 10, 0, 415)
+NoClipToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+NoClipToggle.Text = "OFF"
+NoClipToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+NoClipToggle.Font = Enum.Font.GothamBold
+NoClipToggle.TextSize = 12
+NoClipToggle.Parent = MainFrame
+
+-- Контрол X-Ray
+local XRayLabel = Instance.new("TextLabel")
+XRayLabel.Size = UDim2.new(1, -20, 0, 20)
+XRayLabel.Position = UDim2.new(0, 80, 0, 390)
+XRayLabel.BackgroundTransparency = 1
+XRayLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+XRayLabel.Text = "X-Ray: Off"
+XRayLabel.Font = Enum.Font.Gotham
+XRayLabel.TextSize = 12
+XRayLabel.TextXAlignment = Enum.TextXAlignment.Left
+XRayLabel.Parent = MainFrame
+
+local XRayToggle = Instance.new("TextButton")
+XRayToggle.Size = UDim2.new(0, 60, 0, 25)
+XRayToggle.Position = UDim2.new(0, 80, 0, 415)
+XRayToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+XRayToggle.Text = "OFF"
+XRayToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+XRayToggle.Font = Enum.Font.GothamBold
+XRayToggle.TextSize = 12
+XRayToggle.Parent = MainFrame
+
+-- Контрол Bloom
+local BloomLabel = Instance.new("TextLabel")
+BloomLabel.Size = UDim2.new(1, -20, 0, 20)
+BloomLabel.Position = UDim2.new(0, 10, 0, 450)
+BloomLabel.BackgroundTransparency = 1
+BloomLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+BloomLabel.Text = "Bloom: Off"
+BloomLabel.Font = Enum.Font.Gotham
+BloomLabel.TextSize = 12
+BloomLabel.TextXAlignment = Enum.TextXAlignment.Left
+BloomLabel.Parent = MainFrame
+
+local BloomToggle = Instance.new("TextButton")
+BloomToggle.Size = UDim2.new(0, 60, 0, 25)
+BloomToggle.Position = UDim2.new(0, 10, 0, 475)
+BloomToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+BloomToggle.Text = "OFF"
+BloomToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+BloomToggle.Font = Enum.Font.GothamBold
+BloomToggle.TextSize = 12
+BloomToggle.Parent = MainFrame
+
+-- Контрол Night Mode
+local NightModeLabel = Instance.new("TextLabel")
+NightModeLabel.Size = UDim2.new(1, -20, 0, 20)
+NightModeLabel.Position = UDim2.new(0, 80, 0, 450)
+NightModeLabel.BackgroundTransparency = 1
+NightModeLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+NightModeLabel.Text = "Night Mode: Off"
+NightModeLabel.Font = Enum.Font.Gotham
+NightModeLabel.TextSize = 12
+NightModeLabel.TextXAlignment = Enum.TextXAlignment.Left
+NightModeLabel.Parent = MainFrame
+
+local NightModeToggle = Instance.new("TextButton")
+NightModeToggle.Size = UDim2.new(0, 60, 0, 25)
+NightModeToggle.Position = UDim2.new(0, 80, 0, 475)
+NightModeToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+NightModeToggle.Text = "OFF"
+NightModeToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+NightModeToggle.Font = Enum.Font.GothamBold
+NightModeToggle.TextSize = 12
+NightModeToggle.Parent = MainFrame
+
+-- Контрол ESP
+local ESPLabel = Instance.new("TextLabel")
+ESPLabel.Size = UDim2.new(1, -20, 0, 20)
+ESPLabel.Position = UDim2.new(0, 10, 0, 510)
+ESPLabel.BackgroundTransparency = 1
+ESPLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+ESPLabel.Text = "ESP: Off [V]"
+ESPLabel.Font = Enum.Font.Gotham
+ESPLabel.TextSize = 12
+ESPLabel.TextXAlignment = Enum.TextXAlignment.Left
+ESPLabel.Parent = MainFrame
+
+local ESPToggle = Instance.new("TextButton")
+ESPToggle.Size = UDim2.new(0, 60, 0, 25)
+ESPToggle.Position = UDim2.new(0, 10, 0, 535)
+ESPToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+ESPToggle.Text = "OFF"
+ESPToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+ESPToggle.Font = Enum.Font.GothamBold
+ESPToggle.TextSize = 12
+ESPToggle.Parent = MainFrame
+
+-- Новые визуальные эффекты
+
+-- Контрол Chroma Effect
+local ChromaLabel = Instance.new("TextLabel")
+ChromaLabel.Size = UDim2.new(1, -20, 0, 20)
+ChromaLabel.Position = UDim2.new(0, 10, 0, 570)
+ChromaLabel.BackgroundTransparency = 1
+ChromaLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+ChromaLabel.Text = "Chroma Effect: Off"
+ChromaLabel.Font = Enum.Font.Gotham
+ChromaLabel.TextSize = 12
+ChromaLabel.TextXAlignment = Enum.TextXAlignment.Left
+ChromaLabel.Parent = MainFrame
+
+local ChromaToggle = Instance.new("TextButton")
+ChromaToggle.Size = UDim2.new(0, 60, 0, 25)
+ChromaToggle.Position = UDim2.new(0, 10, 0, 595)
+ChromaToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+ChromaToggle.Text = "OFF"
+ChromaToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+ChromaToggle.Font = Enum.Font.GothamBold
+ChromaToggle.TextSize = 12
+ChromaToggle.Parent = MainFrame
+
+-- Контрол Ambient Light
+local AmbientLabel = Instance.new("TextLabel")
+AmbientLabel.Size = UDim2.new(1, -20, 0, 20)
+AmbientLabel.Position = UDim2.new(0, 80, 0, 570)
+AmbientLabel.BackgroundTransparency = 1
+AmbientLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+AmbientLabel.Text = "Ambient Light: Off"
+AmbientLabel.Font = Enum.Font.Gotham
+AmbientLabel.TextSize = 12
+AmbientLabel.TextXAlignment = Enum.TextXAlignment.Left
+AmbientLabel.Parent = MainFrame
+
+local AmbientToggle = Instance.new("TextButton")
+AmbientToggle.Size = UDim2.new(0, 60, 0, 25)
+AmbientToggle.Position = UDim2.new(0, 80, 0, 595)
+AmbientToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+AmbientToggle.Text = "OFF"
+AmbientToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+AmbientToggle.Font = Enum.Font.GothamBold
+AmbientToggle.TextSize = 12
+AmbientToggle.Parent = MainFrame
+
+-- Контрол Underwater Effect
+local UnderwaterLabel = Instance.new("TextLabel")
+UnderwaterLabel.Size = UDim2.new(1, -20, 0, 20)
+UnderwaterLabel.Position = UDim2.new(0, 10, 0, 630)
+UnderwaterLabel.BackgroundTransparency = 1
+UnderwaterLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+UnderwaterLabel.Text = "Underwater Effect: Off"
+UnderwaterLabel.Font = Enum.Font.Gotham
+UnderwaterLabel.TextSize = 12
+UnderwaterLabel.TextXAlignment = Enum.TextXAlignment.Left
+UnderwaterLabel.Parent = MainFrame
+
+local UnderwaterToggle = Instance.new("TextButton")
+UnderwaterToggle.Size = UDim2.new(0, 60, 0, 25)
+UnderwaterToggle.Position = UDim2.new(0, 10, 0, 655)
+UnderwaterToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+UnderwaterToggle.Text = "OFF"
+UnderwaterToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+UnderwaterToggle.Font = Enum.Font.GothamBold
+UnderwaterToggle.TextSize = 12
+UnderwaterToggle.Parent = MainFrame
+
+-- Контрол Fog Effect
+local FogLabel = Instance.new("TextLabel")
+FogLabel.Size = UDim2.new(1, -20, 0, 20)
+FogLabel.Position = UDim2.new(0, 80, 0, 630)
+FogLabel.BackgroundTransparency = 1
+FogLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+FogLabel.Text = "Fog Effect: Off"
+FogLabel.Font = Enum.Font.Gotham
+FogLabel.TextSize = 12
+FogLabel.TextXAlignment = Enum.TextXAlignment.Left
+FogLabel.Parent = MainFrame
+
+local FogToggle = Instance.new("TextButton")
+FogToggle.Size = UDim2.new(0, 60, 0, 25)
+FogToggle.Position = UDim2.new(0, 80, 0, 655)
+FogToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+FogToggle.Text = "OFF"
+FogToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+FogToggle.Font = Enum.Font.GothamBold
+FogToggle.TextSize = 12
+FogToggle.Parent = MainFrame
+
+-- Контрол AimBot
+local AimBotLabel = Instance.new("TextLabel")
+AimBotLabel.Size = UDim2.new(1, -20, 0, 20)
+AimBotLabel.Position = UDim2.new(0, 10, 0, 690)
+AimBotLabel.BackgroundTransparency = 1
+AimBotLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+AimBotLabel.Text = "AimBot: Off [Q]"
+AimBotLabel.Font = Enum.Font.Gotham
+AimBotLabel.TextSize = 12
+AimBotLabel.TextXAlignment = Enum.TextXAlignment.Left
+AimBotLabel.Parent = MainFrame
+
+local AimBotToggle = Instance.new("TextButton")
+AimBotToggle.Size = UDim2.new(0, 60, 0, 25)
+AimBotToggle.Position = UDim2.new(0, 10, 0, 715)
+AimBotToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+AimBotToggle.Text = "OFF"
+AimBotToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+AimBotToggle.Font = Enum.Font.GothamBold
+AimBotToggle.TextSize = 12
+AimBotToggle.Parent = MainFrame
+
+-- Контрол мощности LongJump
+local LongJumpPowerLabel = Instance.new("TextLabel")
+LongJumpPowerLabel.Size = UDim2.new(1, -20, 0, 20)
+LongJumpPowerLabel.Position = UDim2.new(0, 10, 0, 750)
+LongJumpPowerLabel.BackgroundTransparency = 1
+LongJumpPowerLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+LongJumpPowerLabel.Text = "LongJump Power: 50"
+LongJumpPowerLabel.Font = Enum.Font.Gotham
+LongJumpPowerLabel.TextSize = 12
+LongJumpPowerLabel.TextXAlignment = Enum.TextXAlignment.Left
+LongJumpPowerLabel.Parent = MainFrame
+
+local LongJumpPowerSlider = Instance.new("TextButton")
+LongJumpPowerSlider.Size = UDim2.new(1, -20, 0, 20)
+LongJumpPowerSlider.Position = UDim2.new(0, 10, 0, 775)
+LongJumpPowerSlider.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+LongJumpPowerSlider.Text = ""
+LongJumpPowerSlider.Parent = MainFrame
+
+local LongJumpPowerFill = Instance.new("Frame")
+LongJumpPowerFill.Size = UDim2.new(0.5, 0, 1, 0)
+LongJumpPowerFill.Position = UDim2.new(0, 0, 0, 0)
+LongJumpPowerFill.BackgroundColor3 = Color3.fromRGB(255, 170, 0)
+LongJumpPowerFill.BorderSizePixel = 0
+LongJumpPowerFill.Parent = LongJumpPowerSlider
+
+-- Создаем HUD
+local HUD = Instance.new("ScreenGui")
+HUD.Name = "HUD"
+HUD.Parent = player.PlayerGui
+
+-- HUD Frame
+local HUDFrame = Instance.new("Frame")
+HUDFrame.Size = UDim2.new(0, 200, 0, 120)
+HUDFrame.Position = UDim2.new(1, -210, 0, 10)
+HUDFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+HUDFrame.BackgroundTransparency = 0.3
+HUDFrame.BorderSizePixel = 0
+HUDFrame.Parent = HUD
+
+-- HUD Title
+local HUDTitle = Instance.new("TextLabel")
+HUDTitle.Size = UDim2.new(1, 0, 0, 25)
+HUDTitle.Position = UDim2.new(0, 0, 0, 0)
+HUDTitle.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+HUDTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+HUDTitle.Text = "STATUS HUD"
+HUDTitle.Font = Enum.Font.GothamBold
+HUDTitle.TextSize = 14
+HUDTitle.Parent = HUDFrame
+
+-- Добавляем радужный эффект к HUD заголовку
+local hudTitleRainbow = createRainbowText(HUDTitle)
+
+-- HUD Info
+local HUDInfo = Instance.new("TextLabel")
+HUDInfo.Size = UDim2.new(1, -10, 1, -30)
+HUDInfo.Position = UDim2.new(0, 5, 0, 30)
+HUDInfo.BackgroundTransparency = 1
+HUDInfo.TextColor3 = Color3.fromRGB(255, 255, 255)
+HUDInfo.Text = "Speed: 16\nFOV: 70\nFly: OFF\nNoClip: OFF\nESP: OFF"
+HUDInfo.Font = Enum.Font.Gotham
+HUDInfo.TextSize = 12
+HUDInfo.TextXAlignment = Enum.TextXAlignment.Left
+HUDInfo.TextYAlignment = Enum.TextYAlignment.Top
+HUDInfo.Parent = HUDFrame
+
+-- Keybinds GUI
+local KeybindsGUI = Instance.new("ScreenGui")
+KeybindsGUI.Name = "KeybindsGUI"
+KeybindsGUI.Parent = player.PlayerGui
+
+local KeybindsFrame = Instance.new("Frame")
+KeybindsFrame.Size = UDim2.new(0, 180, 0, 200)
+KeybindsFrame.Position = UDim2.new(0, 10, 0, 150)
+KeybindsFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+KeybindsFrame.BackgroundTransparency = 0.3
+KeybindsFrame.BorderSizePixel = 0
+KeybindsFrame.Active = true
+KeybindsFrame.Draggable = true
+KeybindsFrame.Parent = KeybindsGUI
+
+local KeybindsTitle = Instance.new("TextLabel")
+KeybindsTitle.Size = UDim2.new(1, 0, 0, 25)
+KeybindsTitle.Position = UDim2.new(0, 0, 0, 0)
+KeybindsTitle.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+KeybindsTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+KeybindsTitle.Text = "KEYBINDS (Drag)"
+KeybindsTitle.Font = Enum.Font.GothamBold
+KeybindsTitle.TextSize = 14
+KeybindsTitle.Parent = KeybindsFrame
+
+-- Добавляем радужный эффект к Keybinds заголовку
+local keybindsRainbow = createRainbowText(KeybindsTitle)
+
+local KeybindsList = Instance.new("TextLabel")
+KeybindsList.Size = UDim2.new(1, -10, 1, -30)
+KeybindsList.Position = UDim2.new(0, 5, 0, 30)
+KeybindsList.BackgroundTransparency = 1
+KeybindsList.TextColor3 = Color3.fromRGB(255, 255, 255)
+KeybindsList.Text = "F - Fly\nN - NoClip\nV - ESP\nG - Night Vision\nLCtrl - Speed\nSpace - LongJump\nQ - AimBot"
+KeybindsList.Font = Enum.Font.Gotham
+KeybindsList.TextSize = 12
+KeybindsList.TextXAlignment = Enum.TextXAlignment.Left
+KeybindsList.TextYAlignment = Enum.TextYAlignment.Top
+KeybindsList.Parent = KeybindsFrame
+
+-- Функция для обновления HUD
+local function updateHUD()
+    local hudText = string.format(
+        "Speed: %d\nFOV: %d\nFly: %s\nNoClip: %s\nESP: %s\nNight Vision: %s\nLongJump: %s\nAimBot: %s",
+        currentSpeed,
+        currentFOV,
+        isFlyEnabled and "ON" or "OFF",
+        isNoClipEnabled and "ON" or "OFF",
+        isESPEnabled and "ON" or "OFF",
+        isNightVisionEnabled and "ON" or "OFF",
+        isLongJumpEnabled and "ON" or "OFF",
+        isAimBotEnabled and "ON" or "OFF"
+    )
+    HUDInfo.Text = hudText
+end
+
+-- Функция для обновления скорости
+local function updateSpeed(value)
+    currentSpeed = math.floor(value * 150)
+    SpeedLabel.Text = string.format("Speed: %d [LCtrl]", currentSpeed)
+    SpeedFill.Size = UDim2.new(value, 0, 1, 0)
+
+    if humanoid then
+        humanoid.WalkSpeed = currentSpeed
+    end
+    updateHUD()
+end
+
+-- Функция для обновления FOV
+local function updateFOV(value)
+    currentFOV = math.floor(30 + value * 120)
+    FOVLabel.Text = "FOV: " .. currentFOV
+    FOVFill.Size = UDim2.new(value, 0, 1, 0)
+
+    if camera then
+        camera.FieldOfView = currentFOV
+    end
+    updateHUD()
+end
+
+-- Функция для обновления мощности LongJump
+local function updateLongJumpPower(value)
+    longJumpPower = math.floor(value * 100)
+    LongJumpPowerLabel.Text = "LongJump Power: " .. longJumpPower
+    LongJumpPowerFill.Size = UDim2.new(value, 0, 1, 0)
+end
+
+-- Функция для переключения спина
+local function toggleSpin()
+    isSpinning = not isSpinning
+
+    if isSpinning then
+        SpinToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        SpinToggle.Text = "ON"
+        SpinLabel.Text = "Spin: On"
+
+        spinConnection = RunService.Heartbeat:Connect(function(deltaTime)
+            if character and character:FindFirstChild("HumanoidRootPart") then
+                local rootPart = character.HumanoidRootPart
+                rootPart.CFrame = rootPart.CFrame * CFrame.Angles(0.45, math.rad(45165480 * deltaTime), 0)
+            end
+        end)
+    else
+        SpinToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        SpinToggle.Text = "OFF"
+        SpinLabel.Text = "Spin: Off"
+
+        if spinConnection then
+            spinConnection:Disconnect()
+            spinConnection = nil
+        end
+    end
+end
+
+-- Функция для создания NameTag
+local function createNameTag(player)
+    if not player.Character or not player.Character:FindFirstChild("Head") then return end
+    
+    local head = player.Character.Head
+    
+    if head:FindFirstChild("NameTagBillboard") then
+        head.NameTagBillboard:Destroy()
+    end
+    
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "NameTagBillboard"
+    billboard.Adornee = head
+    billboard.Size = UDim2.new(0, 200, 0, 50)
+    billboard.StudsOffset = Vector3.new(0, 3, 0)
+    billboard.AlwaysOnTop = true
+    billboard.Parent = head
+    
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, 0, 1, 0)
+    frame.BackgroundTransparency = 1
+    frame.Parent = billboard
+    
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Size = UDim2.new(1, 0, 0.6, 0)
+    nameLabel.Position = UDim2.new(0, 0, 0, 0)
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.Text = player.Name
+    nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    nameLabel.TextStrokeTransparency = 0
+    nameLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    nameLabel.Font = Enum.Font.GothamBold
+    nameLabel.TextSize = 14
+    nameLabel.Parent = frame
+    
+    local healthLabel = Instance.new("TextLabel")
+    healthLabel.Size = UDim2.new(1, 0, 0.4, 0)
+    healthLabel.Position = UDim2.new(0, 0, 0.6, 0)
+    healthLabel.BackgroundTransparency = 1
+    healthLabel.Text = "HP: 100"
+    healthLabel.TextColor3 = Color3.fromRGB(0, 255, 0)
+    healthLabel.TextStrokeTransparency = 0
+    healthLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    healthLabel.Font = Enum.Font.Gotham
+    healthLabel.TextSize = 12
+    healthLabel.Parent = frame
+    
+    if player.Character:FindFirstChild("Humanoid") then
+        local humanoid = player.Character.Humanoid
+        healthLabel.Text = "HP: " .. math.floor(humanoid.Health)
+        
+        humanoid.HealthChanged:Connect(function()
+            healthLabel.Text = "HP: " .. math.floor(humanoid.Health)
+            healthLabel.TextColor3 = Color3.fromRGB(
+                math.clamp(255 - (humanoid.Health / humanoid.MaxHealth * 255), 0, 255),
+                math.clamp(humanoid.Health / humanoid.MaxHealth * 255, 0, 255),
+                0
+            )
+        end)
+    end
+end
+
+-- Функция для переключения NameTags
+local function toggleNameTags()
+    isNameTagsEnabled = not isNameTagsEnabled
+    
+    if isNameTagsEnabled then
+        NameTagsToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        NameTagsToggle.Text = "ON"
+        NameTagsLabel.Text = "NameTags: On"
+        
+        for _, otherPlayer in pairs(Players:GetPlayers()) do
+            if otherPlayer ~= player then
+                if otherPlayer.Character then
+                    createNameTag(otherPlayer)
+                end
+                otherPlayer.CharacterAdded:Connect(function(character)
+                    wait(1)
+                    createNameTag(otherPlayer)
+                end)
+            end
+        end
+        
+        Players.PlayerAdded:Connect(function(newPlayer)
+            newPlayer.CharacterAdded:Connect(function(character)
+                wait(1)
+                createNameTag(newPlayer)
+            end)
+        end)
+    else
+        NameTagsToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        NameTagsToggle.Text = "OFF"
+        NameTagsLabel.Text = "NameTags: Off"
+        
+        for _, otherPlayer in pairs(Players:GetPlayers()) do
+            if otherPlayer.Character and otherPlayer.Character:FindFirstChild("Head") then
+                local head = otherPlayer.Character.Head
+                if head:FindFirstChild("NameTagBillboard") then
+                    head.NameTagBillboard:Destroy()
+                end
+            end
+        end
+    end
+end
+
+-- Функция для создания Chams
+local function createChams(player)
+    if not player.Character then return end
+    
+    for _, part in pairs(player.Character:GetChildren()) do
+        if part:IsA("BasePart") and part:FindFirstChild("ChamsBoxHandleAdornment") then
+            part.ChamsBoxHandleAdornment:Destroy()
+        end
+    end
+    
+    for _, part in pairs(player.Character:GetChildren()) do
+        if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+            local adornment = Instance.new("BoxHandleAdornment")
+            adornment.Name = "ChamsBoxHandleAdornment"
+            adornment.Adornee = part
+            adornment.AlwaysOnTop = true
+            adornment.ZIndex = 1
+            adornment.Size = part.Size
+            adornment.Transparency = 0.3
+            adornment.Color3 = player == Players.LocalPlayer and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+            adornment.Parent = part
+        end
+    end
+end
+
+-- Функция для переключения Chams
+local function toggleChams()
+    isChamsEnabled = not isChamsEnabled
+    
+    if isChamsEnabled then
+        ChamsToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        ChamsToggle.Text = "ON"
+        ChamsLabel.Text = "Chams: On"
+        
+        for _, otherPlayer in pairs(Players:GetPlayers()) do
+            if otherPlayer.Character then
+                createChams(otherPlayer)
+            end
+            otherPlayer.CharacterAdded:Connect(function(character)
+                wait(1)
+                createChams(otherPlayer)
+            end)
+        end
+        
+        Players.PlayerAdded:Connect(function(newPlayer)
+            newPlayer.CharacterAdded:Connect(function(character)
+                wait(1)
+                createChams(newPlayer)
+            end)
+        end)
+    else
+        ChamsToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        ChamsToggle.Text = "OFF"
+        ChamsLabel.Text = "Chams: Off"
+        
+        for _, otherPlayer in pairs(Players:GetPlayers()) do
+            if otherPlayer.Character then
+                for _, part in pairs(otherPlayer.Character:GetChildren()) do
+                    if part:IsA("BasePart") and part:FindFirstChild("ChamsBoxHandleAdornment") then
+                        part.ChamsBoxHandleAdornment:Destroy()
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- Функция для переключения LongJump
+local function toggleLongJump()
+    isLongJumpEnabled = not isLongJumpEnabled
+    
+    if isLongJumpEnabled then
+        LongJumpToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        LongJumpToggle.Text = "ON"
+        LongJumpLabel.Text = "LongJump: On [Space]"
+        
+        longJumpConnection = UserInputService.InputBegan:Connect(function(input, gameProcessed)
+            if gameProcessed then return end
+            
+            if input.KeyCode == Enum.KeyCode.Space and humanoid and humanoid.FloorMaterial ~= Enum.Material.Air then
+                if character and character:FindFirstChild("HumanoidRootPart") then
+                    local rootPart = character.HumanoidRootPart
+                    local currentVelocity = rootPart.Velocity
+                    
+                    rootPart.Velocity = Vector3.new(
+                        currentVelocity.X * 1.5,
+                        longJumpPower,
+                        currentVelocity.Z * 1.5
+                    )
+                end
+            end
+        end)
+    else
+        LongJumpToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        LongJumpToggle.Text = "OFF"
+        LongJumpLabel.Text = "LongJump: Off [Space]"
+        
+        if longJumpConnection then
+            longJumpConnection:Disconnect()
+            longJumpConnection = nil
+        end
+    end
+    updateHUD()
+end
+
+-- Функция для переключения BunnyHop
+local function toggleBunnyHop()
+    isBunnyHopEnabled = not isBunnyHopEnabled
+    
+    if isBunnyHopEnabled then
+        BunnyHopToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        BunnyHopToggle.Text = "ON"
+        BunnyHopLabel.Text = "BunnyHop: On"
+        
+        local isHoldingSpace = false
+        
+        bunnyHopConnection = RunService.Heartbeat:Connect(function()
+            if character and humanoid and humanoid.FloorMaterial ~= Enum.Material.Air then
+                if isHoldingSpace then
+                    humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+                end
+            end
+        end)
+        
+        UserInputService.InputBegan:Connect(function(input, gameProcessed)
+            if gameProcessed then return end
+            if input.KeyCode == Enum.KeyCode.Space then
+                isHoldingSpace = true
+            end
+        end)
+        
+        UserInputService.InputEnded:Connect(function(input, gameProcessed)
+            if gameProcessed then return end
+            if input.KeyCode == Enum.KeyCode.Space then
+                isHoldingSpace = false
+            end
+        end)
+    else
+        BunnyHopToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        BunnyHopToggle.Text = "OFF"
+        BunnyHopLabel.Text = "BunnyHop: Off"
+        
+        if bunnyHopConnection then
+            bunnyHopConnection:Disconnect()
+            bunnyHopConnection = nil
+        end
+    end
+end
+
+-- Функция для переключения Night Vision
+local function toggleNightVision()
+    isNightVisionEnabled = not isNightVisionEnabled
+    
+    if isNightVisionEnabled then
+        NightVisionToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        NightVisionToggle.Text = "ON"
+        NightVisionLabel.Text = "Night Vision: On [G]"
+        
+        local colorCorrection = Instance.new("ColorCorrectionEffect")
+        colorCorrection.Name = "NightVisionEffect"
+        colorCorrection.Brightness = 0.1
+        colorCorrection.Contrast = 0.5
+        colorCorrection.Saturation = -0.8
+        colorCorrection.TintColor = Color3.fromRGB(0, 255, 0)
+        colorCorrection.Parent = Lighting
+        
+        Lighting.Ambient = Color3.fromRGB(50, 255, 50)
+        Lighting.Brightness = 0.5
+    else
+        NightVisionToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        NightVisionToggle.Text = "OFF"
+        NightVisionLabel.Text = "Night Vision: Off [G]"
+        
+        if Lighting:FindFirstChild("NightVisionEffect") then
+            Lighting.NightVisionEffect:Destroy()
+        end
+        
+        Lighting.Ambient = Color3.fromRGB(0, 0, 0)
+        Lighting.Brightness = 1
+    end
+    updateHUD()
+end
+
+-- Функция для переключения Fly
+local function toggleFly()
+    isFlyEnabled = not isFlyEnabled
+    
+    if isFlyEnabled then
+        FlyToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        FlyToggle.Text = "ON"
+        FlyLabel.Text = "Fly: On [F]"
+        
+        local bodyVelocity = Instance.new("BodyVelocity")
+        bodyVelocity.Name = "FlyBodyVelocity"
+        bodyVelocity.MaxForce = Vector3.new(0, 0, 0)
+        
+        if character and character:FindFirstChild("HumanoidRootPart") then
+            bodyVelocity.Parent = character.HumanoidRootPart
+        end
+        
+        flyConnection = RunService.Heartbeat:Connect(function()
+            if character and character:FindFirstChild("HumanoidRootPart") then
+                local rootPart = character.HumanoidRootPart
+                local camera = Workspace.CurrentCamera
+                
+                local direction = Vector3.new(0, 0, 0)
+                
+                if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+                    direction = direction + camera.CFrame.LookVector
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+                    direction = direction - camera.CFrame.LookVector
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+                    direction = direction - camera.CFrame.RightVector
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+                    direction = direction + camera.CFrame.RightVector
+                end
+                
+                if direction.Magnitude > 0 then
+                    direction = direction.Unit * 50
+                end
+                
+                if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+                    direction = direction + Vector3.new(0, 50, 0)
+                end
+                if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+                    direction = direction + Vector3.new(0, -50, 0)
+                end
+                
+                if bodyVelocity then
+                    bodyVelocity.Velocity = direction
+                    bodyVelocity.MaxForce = Vector3.new(40000, 40000, 40000)
+                end
+            end
+        end)
+    else
+        FlyToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        FlyToggle.Text = "OFF"
+        FlyLabel.Text = "Fly: Off [F]"
+        
+        if flyConnection then
+            flyConnection:Disconnect()
+            flyConnection = nil
+        end
+        
+        if character and character:FindFirstChild("HumanoidRootPart") then
+            local rootPart = character.HumanoidRootPart
+            if rootPart:FindFirstChild("FlyBodyVelocity") then
+                rootPart.FlyBodyVelocity:Destroy()
+            end
+        end
+    end
+    updateHUD()
+end
+
+-- Функция для переключения NoClip
+local function toggleNoClip()
+    isNoClipEnabled = not isNoClipEnabled
+    
+    if isNoClipEnabled then
+        NoClipToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        NoClipToggle.Text = "ON"
+        NoClipLabel.Text = "NoClip: On [N]"
+        
+        noClipConnection = RunService.Stepped:Connect(function()
+            if character then
+                for _, part in pairs(character:GetDescendants()) do
+                    if part:IsA("BasePart") and part.CanCollide then
+                        part.CanCollide = false
+                    end
+                end
+            end
+        end)
+    else
+        NoClipToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        NoClipToggle.Text = "OFF"
+        NoClipLabel.Text = "NoClip: Off [N]"
+        
+        if noClipConnection then
+            noClipConnection:Disconnect()
+            noClipConnection = nil
+        end
+        
+        if character then
+            for _, part in pairs(character:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = true
+                end
+            end
+        end
+    end
+    updateHUD()
+end
+
+-- Функция для переключения X-Ray
+local function toggleXRay()
+    isXRayEnabled = not isXRayEnabled
+    
+    if isXRayEnabled then
+        XRayToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        XRayToggle.Text = "ON"
+        XRayLabel.Text = "X-Ray: On"
+        
+        for _, part in pairs(Workspace:GetDescendants()) do
+            if part:IsA("BasePart") and part.Name ~= "Baseplate" then
+                if part.Transparency < 0.5 then
+                    part.Transparency = 0.5
+                    part.Material = Enum.Material.ForceField
+                end
+            end
+        end
+    else
+        XRayToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        XRayToggle.Text = "OFF"
+        XRayLabel.Text = "X-Ray: Off"
+        
+        for _, part in pairs(Workspace:GetDescendants()) do
+            if part:IsA("BasePart") and part.Name ~= "Baseplate" then
+                if part.Transparency == 0.5 and part.Material == Enum.Material.ForceField then
+                    part.Transparency = 0
+                    part.Material = Enum.Material.Plastic
+                end
+            end
+        end
+    end
+end
+
+-- Функция для переключения Bloom
+local function toggleBloom()
+    isBloomEnabled = not isBloomEnabled
+    
+    if isBloomEnabled then
+        BloomToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        BloomToggle.Text = "ON"
+        BloomLabel.Text = "Bloom: On"
+        
+        local bloom = Instance.new("BloomEffect")
+        bloom.Name = "CustomBloom"
+        bloom.Intensity = 0.8
+        bloom.Size = 24
+        bloom.Threshold = 0.9
+        bloom.Parent = Lighting
+        
+        local blur = Instance.new("BlurEffect")
+        blur.Name = "CustomBlur"
+        blur.Size = 2
+        blur.Parent = Lighting
+        
+    else
+        BloomToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        BloomToggle.Text = "OFF"
+        BloomLabel.Text = "Bloom: Off"
+        
+        if Lighting:FindFirstChild("CustomBloom") then
+            Lighting.CustomBloom:Destroy()
+        end
+        if Lighting:FindFirstChild("CustomBlur") then
+            Lighting.CustomBlur:Destroy()
+        end
+    end
+end
+
+-- Функция для переключения Night Mode
+local function toggleNightMode()
+    isNightModeEnabled = not isNightModeEnabled
+    
+    if isNightModeEnabled then
+        NightModeToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        NightModeToggle.Text = "ON"
+        NightModeLabel.Text = "Night Mode: On"
+        
+        originalLighting = {
+            Brightness = Lighting.Brightness,
+            Ambient = Lighting.Ambient,
+            ColorShift_Top = Lighting.ColorShift_Top,
+            OutdoorAmbient = Lighting.OutdoorAmbient,
+            FogColor = Lighting.FogColor,
+            FogEnd = Lighting.FogEnd
+        }
+        
+        Lighting.Brightness = 0.2
+        Lighting.Ambient = Color3.fromRGB(20, 20, 40)
+        Lighting.ColorShift_Top = Color3.fromRGB(10, 10, 30)
+        Lighting.OutdoorAmbient = Color3.fromRGB(30, 30, 50)
+        Lighting.FogColor = Color3.fromRGB(10, 10, 25)
+        Lighting.FogEnd = 500
+        
+        local moon = Instance.new("Part")
+        moon.Name = "NightModeMoon"
+        moon.Size = Vector3.new(10, 10, 10)
+        moon.Shape = Enum.PartType.Ball
+        moon.Material = Enum.Material.Neon
+        moon.BrickColor = BrickColor.new("Institutional white")
+        moon.Position = Vector3.new(0, 100, 0)
+        moon.Anchored = true
+        moon.CanCollide = false
+        moon.Parent = Workspace
+        
+        local pointLight = Instance.new("PointLight")
+        pointLight.Brightness = 0.5
+        pointLight.Range = 200
+        pointLight.Color = Color3.fromRGB(200, 200, 255)
+        pointLight.Parent = moon
+        
+    else
+        NightModeToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        NightModeToggle.Text = "OFF"
+        NightModeLabel.Text = "Night Mode: Off"
+        
+        Lighting.Brightness = originalLighting.Brightness
+        Lighting.Ambient = originalLighting.Ambient
+        Lighting.ColorShift_Top = originalLighting.ColorShift_Top
+        Lighting.OutdoorAmbient = originalLighting.OutdoorAmbient
+        Lighting.FogColor = originalLighting.FogColor
+        Lighting.FogEnd = originalLighting.FogEnd
+        
+        if Workspace:FindFirstChild("NightModeMoon") then
+            Workspace.NightModeMoon:Destroy()
+        end
+    end
+end
+
+-- Функция для создания ESP
+local function createESP(player)
+    if not player.Character then return end
+    
+    if player.Character:FindFirstChild("ESPBox") then
+        player.Character.ESPBox:Destroy()
+    end
+    
+    local box = Instance.new("BoxHandleAdornment")
+    box.Name = "ESPBox"
+    box.Adornee = player.Character:FindFirstChild("HumanoidRootPart")
+    box.AlwaysOnTop = true
+    box.ZIndex = 2
+    box.Size = Vector3.new(3, 5, 1)
+    box.Transparency = 0.7
+    box.Color3 = player.Team == player.Team and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+    box.Parent = player.Character
+end
+
+-- Функция для переключения ESP
+local function toggleESP()
+    isESPEnabled = not isESPEnabled
+    
+    if isESPEnabled then
+        ESPToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        ESPToggle.Text = "ON"
+        ESPLabel.Text = "ESP: On [V]"
+        
+        for _, otherPlayer in pairs(Players:GetPlayers()) do
+            if otherPlayer ~= player then
+                if otherPlayer.Character then
+                    createESP(otherPlayer)
+                end
+                otherPlayer.CharacterAdded:Connect(function(character)
+                    wait(1)
+                    createESP(otherPlayer)
+                end)
+            end
+        end
+        
+        espConnection = Players.PlayerAdded:Connect(function(newPlayer)
+            newPlayer.CharacterAdded:Connect(function(character)
+                wait(1)
+                createESP(newPlayer)
+            end)
+        end)
+        
+    else
+        ESPToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        ESPToggle.Text = "OFF"
+        ESPLabel.Text = "ESP: Off [V]"
+        
+        for _, otherPlayer in pairs(Players:GetPlayers()) do
+            if otherPlayer.Character and otherPlayer.Character:FindFirstChild("ESPBox") then
+                otherPlayer.Character.ESPBox:Destroy()
+            end
+        end
+        
+        if espConnection then
+            espConnection:Disconnect()
+            espConnection = nil
+        end
+    end
+    updateHUD()
+end
+
+-- НОВЫЕ ВИЗУАЛЬНЫЕ ЭФФЕКТЫ
+
+-- Функция для переключения Chroma Effect
+local function toggleChroma()
+    isChromaEnabled = not isChromaEnabled
+    
+    if isChromaEnabled then
+        ChromaToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        ChromaToggle.Text = "ON"
+        ChromaLabel.Text = "Chroma Effect: On"
+        
+        local chromaConnection
+        local hue = 0
+        
+        chromaConnection = RunService.Heartbeat:Connect(function(deltaTime)
+            hue = (hue + deltaTime * 180) % 360
+            local color = Color3.fromHSV(hue / 360, 1, 1)
+            
+            -- Применяем эффект к освещению
+            Lighting.Ambient = color
+            Lighting.OutdoorAmbient = color
+            
+            -- Добавляем цветовую коррекцию
+            if not Lighting:FindFirstChild("ChromaEffect") then
+                local colorCorrection = Instance.new("ColorCorrectionEffect")
+                colorCorrection.Name = "ChromaEffect"
+                colorCorrection.Parent = Lighting
+            end
+            
+            Lighting.ChromaEffect.TintColor = color
+            Lighting.ChromaEffect.Saturation = 0.5
+        end)
+        
+        -- Сохраняем соединение для отключения
+        ChromaToggle:SetAttribute("ChromaConnection", chromaConnection)
+        
+    else
+        ChromaToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        ChromaToggle.Text = "OFF"
+        ChromaLabel.Text = "Chroma Effect: Off"
+        
+        -- Восстанавливаем оригинальное освещение
+        Lighting.Ambient = Color3.fromRGB(0, 0, 0)
+        Lighting.OutdoorAmbient = Color3.fromRGB(127, 127, 127)
+        
+        -- Удаляем эффекты
+        if Lighting:FindFirstChild("ChromaEffect") then
+            Lighting.ChromaEffect:Destroy()
+        end
+        
+        -- Отключаем соединение
+        local chromaConnection = ChromaToggle:GetAttribute("ChromaConnection")
+        if chromaConnection then
+            chromaConnection:Disconnect()
+        end
+    end
+end
+
+-- Функция для переключения Ambient Light
+local function toggleAmbient()
+    isAmbientEnabled = not isAmbientEnabled
+    
+    if isAmbientEnabled then
+        AmbientToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        AmbientToggle.Text = "ON"
+        AmbientLabel.Text = "Ambient Light: On"
+        
+        -- Создаем мягкое окружающее освещение
+        Lighting.Ambient = Color3.fromRGB(50, 50, 80)
+        Lighting.OutdoorAmbient = Color3.fromRGB(100, 100, 150)
+        Lighting.Brightness = 1.2
+        
+        -- Добавляем легкий туман
+        if not Lighting:FindFirstChild("AmbientFog") then
+            local fog = Instance.new("FogEffect")
+            fog.Name = "AmbientFog"
+            fog.Color = Color3.fromRGB(150, 150, 200)
+            fog.Start = 50
+            fog.End = 300
+            fog.Parent = Lighting
+        end
+        
+        -- Добавляем объемный свет
+        if not Lighting:FindFirstChild("SunRays") then
+            local sunRays = Instance.new("SunRaysEffect")
+            sunRays.Name = "AmbientSunRays"
+            sunRays.Intensity = 0.3
+            sunRays.Spread = 0.5
+            sunRays.Parent = Lighting
+        end
+        
+    else
+        AmbientToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        AmbientToggle.Text = "OFF"
+        AmbientLabel.Text = "Ambient Light: Off"
+        
+        -- Восстанавливаем стандартные настройки
+        Lighting.Ambient = Color3.fromRGB(0, 0, 0)
+        Lighting.OutdoorAmbient = Color3.fromRGB(127, 127, 127)
+        Lighting.Brightness = 1
+        
+        -- Удаляем эффекты
+        if Lighting:FindFirstChild("AmbientFog") then
+            Lighting.AmbientFog:Destroy()
+        end
+        if Lighting:FindFirstChild("AmbientSunRays") then
+            Lighting.AmbientSunRays:Destroy()
+        end
+    end
+end
+
+-- Функция для переключения Underwater Effect
+local function toggleUnderwater()
+    isUnderwaterEnabled = not isUnderwaterEnabled
+    
+    if isUnderwaterEnabled then
+        UnderwaterToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        UnderwaterToggle.Text = "ON"
+        UnderwaterLabel.Text = "Underwater Effect: On"
+        
+        -- Создаем подводный эффект
+        Lighting.Ambient = Color3.fromRGB(0, 50, 100)
+        Lighting.Brightness = 0.8
+        
+        -- Добавляем подводный туман
+        if not Lighting:FindFirstChild("UnderwaterFog") then
+            local fog = Instance.new("FogEffect")
+            fog.Name = "UnderwaterFog"
+            fog.Color = Color3.fromRGB(0, 80, 120)
+            fog.Start = 10
+            fog.End = 200
+            fog.Parent = Lighting
+        end
+        
+        -- Добавляем цветовую коррекцию для синего оттенка
+        if not Lighting:FindFirstChild("UnderwaterColor") then
+            local colorCorrection = Instance.new("ColorCorrectionEffect")
+            colorCorrection.Name = "UnderwaterColor"
+            colorCorrection.TintColor = Color3.fromRGB(0, 100, 200)
+            colorCorrection.Brightness = -0.1
+            colorCorrection.Contrast = 0.2
+            colorCorrection.Saturation = -0.3
+            colorCorrection.Parent = Lighting
+        end
+        
+        -- Добавляем эффект размытия
+        if not Lighting:FindFirstChild("UnderwaterBlur") then
+            local blur = Instance.new("BlurEffect")
+            blur.Name = "UnderwaterBlur"
+            blur.Size = 3
+            blur.Parent = Lighting
+        end
+        
+        -- Создаем частицы пузырьков
+        if character and character:FindFirstChild("Head") then
+            local bubbles = Instance.new("ParticleEmitter")
+            bubbles.Name = "WaterBubbles"
+            bubbles.Texture = "rbxasset://textures/particles/bubbles.png"
+            bubbles.Lifetime = NumberRange.new(1, 3)
+            bubbles.Rate = 20
+            bubbles.SpreadAngle = Vector2.new(60, 60)
+            bubbles.Speed = NumberRange.new(2, 5)
+            bubbles.Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.2),
+                NumberSequenceKeypoint.new(1, 0.5)
+            })
+            bubbles.Parent = character.Head
+        end
+        
+    else
+        UnderwaterToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        UnderwaterToggle.Text = "OFF"
+        UnderwaterLabel.Text = "Underwater Effect: Off"
+        
+        -- Восстанавливаем стандартные настройки
+        Lighting.Ambient = Color3.fromRGB(0, 0, 0)
+        Lighting.Brightness = 1
+        
+        -- Удаляем эффекты
+        if Lighting:FindFirstChild("UnderwaterFog") then
+            Lighting.UnderwaterFog:Destroy()
+        end
+        if Lighting:FindFirstChild("UnderwaterColor") then
+            Lighting.UnderwaterColor:Destroy()
+        end
+        if Lighting:FindFirstChild("UnderwaterBlur") then
+            Lighting.UnderwaterBlur:Destroy()
+        end
+        
+        -- Удаляем пузырьки
+        if character and character:FindFirstChild("Head") then
+            local head = character.Head
+            if head:FindFirstChild("WaterBubbles") then
+                head.WaterBubbles:Destroy()
+            end
+        end
+    end
+end
+
+-- Функция для переключения Fog Effect
+local function toggleFog()
+    isFogEnabled = not isFogEnabled
+    
+    if isFogEnabled then
+        FogToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        FogToggle.Text = "ON"
+        FogLabel.Text = "Fog Effect: On"
+        
+        -- Сохраняем оригинальные настройки тумана
+        if not originalLighting.FogColor then
+            originalLighting.FogColor = Lighting.FogColor
+            originalLighting.FogStart = Lighting.FogStart
+            originalLighting.FogEnd = Lighting.FogEnd
+        end
+        
+        -- Создаем интенсивный туман
+        Lighting.FogColor = Color3.fromRGB(150, 150, 150)
+        Lighting.FogStart = 20
+        Lighting.FogEnd = 100
+        
+        -- Добавляем частицы тумана
+        if not Workspace:FindFirstChild("FogParticles") then
+            local fogParticles = Instance.new("Part")
+            fogParticles.Name = "FogParticles"
+            fogParticles.Size = Vector3.new(500, 100, 500)
+            fogParticles.Position = Vector3.new(0, 10, 0)
+            fogParticles.Transparency = 1
+            fogParticles.Anchored = true
+            fogParticles.CanCollide = false
+            fogParticles.Parent = Workspace
+            
+            local particleEmitter = Instance.new("ParticleEmitter")
+            particleEmitter.Texture = "rbxasset://textures/particles/smoke.png"
+            particleEmitter.Lifetime = NumberRange.new(5, 15)
+            particleEmitter.Rate = 100
+            particleEmitter.SpreadAngle = Vector2.new(180, 180)
+            particleEmitter.Speed = NumberRange.new(1, 3)
+            particleEmitter.Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 5),
+                NumberSequenceKeypoint.new(0.5, 10),
+                NumberSequenceKeypoint.new(1, 5)
+            })
+            particleEmitter.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.7),
+                NumberSequenceKeypoint.new(0.5, 0.3),
+                NumberSequenceKeypoint.new(1, 0.7)
+            })
+            particleEmitter.Color = ColorSequence.new(Color3.fromRGB(200, 200, 200))
+            particleEmitter.Parent = fogParticles
+        end
+        
+    else
+        FogToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        FogToggle.Text = "OFF"
+        FogLabel.Text = "Fog Effect: Off"
+        
+        -- Восстанавливаем оригинальные настройки тумана
+        if originalLighting.FogColor then
+            Lighting.FogColor = originalLighting.FogColor
+            Lighting.FogStart = originalLighting.FogStart
+            Lighting.FogEnd = originalLighting.FogEnd
+        else
+            Lighting.FogColor = Color3.fromRGB(191, 191, 191)
+            Lighting.FogStart = 0
+            Lighting.FogEnd = 100000
+        end
+        
+        -- Удаляем частицы тумана
+        if Workspace:FindFirstChild("FogParticles") then
+            Workspace.FogParticles:Destroy()
+        end
+    end
+end
+
+-- Функция для AimBot
+local function toggleAimBot()
+    isAimBotEnabled = not isAimBotEnabled
+    
+    if isAimBotEnabled then
+        AimBotToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+        AimBotToggle.Text = "ON"
+        AimBotLabel.Text = "AimBot: On [Q]"
+        
+        local aimBotConnection
+        local nearestPlayer = nil
+        local nearestDistance = math.huge
+        
+        aimBotConnection = RunService.Heartbeat:Connect(function()
+            nearestPlayer = nil
+            nearestDistance = math.huge
+            
+            -- Ищем ближайшего игрока
+            for _, otherPlayer in pairs(Players:GetPlayers()) do
+                if otherPlayer ~= player and otherPlayer.Character then
+                    local character = otherPlayer.Character
+                    local humanoid = character:FindFirstChild("Humanoid")
+                    local rootPart = character:FindFirstChild("HumanoidRootPart")
+                    
+                    if humanoid and humanoid.Health > 0 and rootPart then
+                        local distance = (rootPart.Position - character.HumanoidRootPart.Position).Magnitude
+                        if distance < nearestDistance then
+                            nearestDistance = distance
+                            nearestPlayer = otherPlayer
+                        end
+                    end
+                end
+            end
+            
+            -- Автоматически наводимся на ближайшего игрока
+            if nearestPlayer and nearestPlayer.Character then
+                local targetRoot = nearestPlayer.Character:FindFirstChild("HumanoidRootPart")
+                if targetRoot then
+                    -- Плавное наведение камеры на цель
+                    local camera = Workspace.CurrentCamera
+                    local currentCFrame = camera.CFrame
+                    local targetPosition = targetRoot.Position + Vector3.new(0, 2, 0) -- Немного выше корневой части
+                    local newCFrame = CFrame.lookAt(currentCFrame.Position, targetPosition)
+                    
+                    -- Плавное перемещение камеры
+                    camera.CFrame = camera.CFrame:Lerp(newCFrame, 0.3)
+                    
+                    -- Подсвечиваем цель
+                    if nearestPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                        if not nearestPlayer.Character.HumanoidRootPart:FindFirstChild("AimBotHighlight") then
+                            local highlight = Instance.new("SelectionBox")
+                            highlight.Name = "AimBotHighlight"
+                            highlight.Adornee = nearestPlayer.Character.HumanoidRootPart
+                            highlight.Color3 = Color3.fromRGB(255, 0, 0)
+                            highlight.LineThickness = 0.05
+                            highlight.Parent = nearestPlayer.Character.HumanoidRootPart
+                        end
+                    end
+                end
+            end
+            
+            -- Убираем подсветку с других игроков
+            for _, otherPlayer in pairs(Players:GetPlayers()) do
+                if otherPlayer ~= player and otherPlayer ~= nearestPlayer and otherPlayer.Character then
+                    local rootPart = otherPlayer.Character:FindFirstChild("HumanoidRootPart")
+                    if rootPart and rootPart:FindFirstChild("AimBotHighlight") then
+                        rootPart.AimBotHighlight:Destroy()
+                    end
+                end
+            end
+        end)
+        
+        -- Сохраняем соединение для отключения
+        AimBotToggle:SetAttribute("AimBotConnection", aimBotConnection)
+        
+    else
+        AimBotToggle.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+        AimBotToggle.Text = "OFF"
+        AimBotLabel.Text = "AimBot: Off [Q]"
+        
+        -- Убираем подсветку со всех игроков
+        for _, otherPlayer in pairs(Players:GetPlayers()) do
+            if otherPlayer ~= player and otherPlayer.Character then
+                local rootPart = otherPlayer.Character:FindFirstChild("HumanoidRootPart")
+                if rootPart and rootPart:FindFirstChild("AimBotHighlight") then
+                    rootPart.AimBotHighlight:Destroy()
+                end
+            end
+        end
+        
+        -- Отключаем соединение
+        local aimBotConnection = AimBotToggle:GetAttribute("AimBotConnection")
+        if aimBotConnection then
+            aimBotConnection:Disconnect()
+        end
+    end
+    updateHUD()
+end
+
+-- Система Keybinds
+local function setupKeybinds()
+    UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if gameProcessed then return end
+        
+        -- Speed boost при зажатии LeftControl
+        if input.KeyCode == Keybinds.Speed then
+            if humanoid then
+                humanoid.WalkSpeed = currentSpeed * 2
+            end
+        elseif input.KeyCode == Keybinds.Fly then
+            toggleFly()
+        elseif input.KeyCode == Keybinds.NoClip then
+            toggleNoClip()
+        elseif input.KeyCode == Keybinds.ESP then
+            toggleESP()
+        elseif input.KeyCode == Keybinds.NightVision then
+            toggleNightVision()
+        elseif input.KeyCode == Keybinds.AimBot then
+            toggleAimBot()
+        end
+    end)
+    
+    UserInputService.InputEnded:Connect(function(input, gameProcessed)
+        if gameProcessed then return end
+        
+        -- Возвращаем нормальную скорость когда отпускаем LeftControl
+        if input.KeyCode == Keybinds.Speed then
+            if humanoid then
+                humanoid.WalkSpeed = currentSpeed
+            end
+        end
+    end)
+end
+
+-- Функция для сворачивания/разворачивания GUI
+local isMinimized = false
+local originalSize = MainFrame.Size
+local originalPosition = MainFrame.Position
+
+MinimizeButton.MouseButton1Click:Connect(function()
+    if isMinimized then
+        -- Разворачиваем
+        MainFrame.Size = originalSize
+        Title.Text = "Player Controls (Drag to move)"
+        isMinimized = false
+    else
+        -- Сворачиваем
+        originalSize = MainFrame.Size
+        originalPosition = MainFrame.Position
+        MainFrame.Size = UDim2.new(0, 300, 0, 30)
+        Title.Text = "Controls [Click -]"
+        isMinimized = true
+    end
+end)
+
+-- Обработчики событий для слайдеров
+SpeedSlider.MouseButton1Down:Connect(function()
+    local connection
+    connection = UserInputService.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement then
+            local xPos = math.clamp((input.Position.X - SpeedSlider.AbsolutePosition.X) / SpeedSlider.AbsoluteSize.X, 0, 1)
+            updateSpeed(xPos)
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            connection:Disconnect()
+        end
+    end)
+end)
+
+FOVSlider.MouseButton1Down:Connect(function()
+    local connection
+    connection = UserInputService.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement then
+            local xPos = math.clamp((input.Position.X - FOVSlider.AbsolutePosition.X) / FOVSlider.AbsoluteSize.X, 0, 1)
+            updateFOV(xPos)
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            connection:Disconnect()
+        end
+    end)
+end)
+
+LongJumpPowerSlider.MouseButton1Down:Connect(function()
+    local connection
+    connection = UserInputService.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement then
+            local xPos = math.clamp((input.Position.X - LongJumpPowerSlider.AbsolutePosition.X) / LongJumpPowerSlider.AbsoluteSize.X, 0, 1)
+            updateLongJumpPower(xPos)
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            connection:Disconnect()
+        end
+    end)
+end)
+
+-- Подключаем все переключатели
+SpinToggle.MouseButton1Click:Connect(toggleSpin)
+NameTagsToggle.MouseButton1Click:Connect(toggleNameTags)
+ChamsToggle.MouseButton1Click:Connect(toggleChams)
+LongJumpToggle.MouseButton1Click:Connect(toggleLongJump)
+BunnyHopToggle.MouseButton1Click:Connect(toggleBunnyHop)
+NightVisionToggle.MouseButton1Click:Connect(toggleNightVision)
+FlyToggle.MouseButton1Click:Connect(toggleFly)
+NoClipToggle.MouseButton1Click:Connect(toggleNoClip)
+XRayToggle.MouseButton1Click:Connect(toggleXRay)
+BloomToggle.MouseButton1Click:Connect(toggleBloom)
+NightModeToggle.MouseButton1Click:Connect(toggleNightMode)
+ESPToggle.MouseButton1Click:Connect(toggleESP)
+ChromaToggle.MouseButton1Click:Connect(toggleChroma)
+AmbientToggle.MouseButton1Click:Connect(toggleAmbient)
+UnderwaterToggle.MouseButton1Click:Connect(toggleUnderwater)
+FogToggle.MouseButton1Click:Connect(toggleFog)
+AimBotToggle.MouseButton1Click:Connect(toggleAimBot)
+
+-- Обработка перерождения персонажа
+player.CharacterAdded:Connect(function(newCharacter)
+    character = newCharacter
+    humanoid = character:WaitForChild("Humanoid")
+
+    -- Восстанавливаем настройки
+    humanoid.WalkSpeed = currentSpeed
+    camera.FieldOfView = currentFOV
+
+    -- Восстанавливаем активные функции
+    local functionsToRestore = {
+        {isSpinning, toggleSpin},
+        {isNameTagsEnabled, toggleNameTags},
+        {isChamsEnabled, toggleChams},
+        {isLongJumpEnabled, toggleLongJump},
+        {isBunnyHopEnabled, toggleBunnyHop},
+        {isFlyEnabled, toggleFly},
+        {isNoClipEnabled, toggleNoClip},
+        {isESPEnabled, toggleESP},
+        {isChromaEnabled, toggleChroma},
+        {isAmbientEnabled, toggleAmbient},
+        {isUnderwaterEnabled, toggleUnderwater},
+        {isFogEnabled, toggleFog},
+        {isAimBotEnabled, toggleAimBot}
+    }
+    
+    for _, funcData in pairs(functionsToRestore) do
+        if funcData[1] then
+            funcData[2]()
+            funcData[2]()
+        end
+    end
+    
+    updateHUD()
+end)
+
+-- Инициализация
+updateSpeed(0.32)
+updateFOV(0.33)
+updateLongJumpPower(0.5)
+setupKeybinds()
+updateHUD()
+
+-- Сообщение в консоль
+print("Player Controls loaded!")
+print("Keybinds:")
+print("F - Toggle Fly")
+print("N - Toggle NoClip") 
+print("V - Toggle ESP")
+print("G - Toggle Night Vision")
+print("Q - Toggle AimBot")
+print("LeftControl - Speed Boost (hold)")
+print("GUI is draggable - click and drag the title bar")
